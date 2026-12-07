@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Purchase Calculator</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#192635;background:#f2f4f2;--green:#087367;--ink:#132820;--muted:#53645d;--line:#dce5df}
+*{box-sizing:border-box}body{margin:0} main{max-width:1180px;margin:auto;padding:44px 26px}
+header{margin-bottom:29px}h1{font-size:clamp(2.15rem,5vw,3.85rem);line-height:1.03;letter-spacing:-.06em;margin:0 0 10px;color:var(--ink)}
+p{line-height:1.5;margin:0;color:var(--muted)}.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:22px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px}
+h2{font-size:1.24rem;margin:0 0 16px;letter-spacing:-.025em}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}.toolbar h2{margin:0}
+button{cursor:pointer;border:1px solid #b6cec4;border-radius:9px;background:#eff7f2;color:#15564b;font:inherit;font-size:.84rem;font-weight:650;padding:8px 10px}button:hover{background:#dceee6}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}
+.field{min-width:0}.field label{font-size:.88rem;font-weight:650;display:block;margin-bottom:6px}.entry{display:flex;align-items:center;border:1px solid #c8d7cf;border-radius:9px;padding:1px 9px;gap:5px;color:#496159}
+.entry:focus-within{outline:2px solid var(--green);outline-offset:1px}input[type=number]{width:100%;border:0;outline:0;padding:7px 0;background:transparent;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--green);margin:8px 0 0;cursor:pointer}details{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}summary{cursor:pointer;font-weight:700}details .fields{margin-top:13px}.hint{font-size:.81rem;margin-top:10px}
+.results{position:sticky;top:18px;padding:0;overflow:hidden}.hero{background:#142d27;color:#fff;padding:27px 25px}.hero h2{color:#c9e7dc;margin-bottom:5px;font-size:1rem}.big{font-size:clamp(2.65rem,5vw,4.35rem);font-weight:760;letter-spacing:-.075em;line-height:1.15;font-variant-numeric:tabular-nums}.budget{margin-top:10px;color:#c9e7dc;font-size:.91rem}.budget.over{color:#ffd3a7}
+.breakdown{padding:10px 24px 22px}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.92rem}.row output{font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}.total{font-weight:750;font-size:1.05rem}.foot{margin-top:18px;font-size:.8rem}.foot a{color:var(--green)}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.results{position:static;order:-1}main{padding:25px 14px}.panel:not(.results){padding:17px}.fields{gap:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Car purchase calculator</h1><p>Adjust a slider or type an exact amount to see what the car costs today and over the life of the loan.</p></header>
+<div class="layout">
+<section class="panel" aria-labelledby="inputs-title">
+<div class="toolbar"><h2 id="inputs-title">Price &amp; financing</h2><button type="button" id="reset">Reset Mazda example</button></div>
+<div class="buttons" aria-label="Mazda negotiation examples"><button type="button" data-target="26750">Try $26,750 out the door</button><button type="button" data-target="27000">Try $27,000 out the door</button></div>
+<div class="fields" id="primary"></div>
+<details><summary>Trade-in, rebates &amp; extras</summary><div class="fields" id="extra"></div><p class="hint">Enter the full trade-in allowance and any remaining payoff separately. Put taxable dealer extras in add-ons. Enter any rebate that reduces taxable price as a discount instead.</p></details>
+<details><summary>Monthly ownership costs</summary><div class="fields" id="running"></div><p class="hint">These estimates affect the monthly budget view. They are separate from the purchase and loan totals.</p></details>
+</section>
+<section class="panel results" aria-labelledby="estimate-title">
+<div class="hero"><h2 id="estimate-title">Estimated monthly loan payment</h2><div class="big" id="payment">$559.32</div><div class="budget" id="budgetResult"></div></div>
+<div class="breakdown" id="breakdown"></div>
+</section>
+</div>
+<p class="foot">The Mazda example starts at the $26,997 listing price, 6.625% tax, $899 doc fee and $200 in estimated title and registration combined. The tax estimate includes doc fees and taxable add-ons, subtracts eligible trade-in credit, and excludes government title and registration charges. Rebates entered separately apply after tax. Confirm tax treatment and fees on the buyer’s order. <a href="https://www.nj.gov/treasury/taxation/documents/pdf/guides/New-Jersey-Consumer-Automotive-Tax-Guide.pdf" target="_blank" rel="noopener">New Jersey automotive tax guide</a></p>
+</main>
+<script>
+"use strict";
+const groups = {
+ primary: [
+  ["sticker","Sticker / listed price",26997,120000,1,"$"],["discount","Negotiated discount",0,30000,1,"$"],
+  ["tax","Sales tax rate",6.625,20,.001,"%"],["doc","Dealer doc fee",899,3000,1,"$"],
+  ["title","Title fee",85,1000,1,"$"],["registration","Registration & plates",115,2000,1,"$"],
+  ["down","Cash down payment",3000,50000,1,"$"],["apr","Loan APR",9,35,.01,"%"],
+  ["term","Loan term",60,120,1,"mo",1],["budget","Monthly loan budget",500,3500,1,"$"]
+ ],
+ extra: [
+  ["trade","Trade-in allowance",0,75000,1,"$"],["payoff","Trade-in loan payoff",0,75000,1,"$"],
+  ["credit","Trade-in amount eligible for tax credit",0,75000,1,"$"],["rebate","After-tax rebate",0,20000,1,"$"],
+  ["addons","Taxable add-ons / warranties",0,20000,1,"$"],["other","Other non-taxable fees",0,5000,1,"$"]
+ ],
+ running: [["insurance","Insurance per month",0,1000,1,"$"],["fuel","Fuel / charging per month",0,1000,1,"$"],["maintenance","Maintenance per month",0,1000,1,"$"]]
+};
+const money = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+const fields = new Map();
+function read(input){return Math.max(Number(input.min),Math.min(Number(input.max),Number(input.value)||0))}
+for(const [id,defs] of Object.entries(groups)){
+ for(const [key,label,initial,max,step,unit,min=0] of defs){
+  const field=document.createElement("div");field.className="field";
+  field.innerHTML='<label for="'+key+'">'+label+'</label><div class="entry">'+(unit==="$"?"<span>$</span>":"")+
+   '<input type="number" id="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+initial+'">'+(unit==="$"?"":"<span>"+unit+"</span>")+
+   '</div><input type="range" aria-label="'+label+' slider" min="'+min+'" max="'+max+'" step="'+step+'" value="'+initial+'">';
+  document.getElementById(id).append(field);
+  const [number,range]=field.querySelectorAll("input");fields.set(key,{number,range,initial});
+  number.addEventListener("input",()=>{range.value=read(number);update()});
+  number.addEventListener("change",()=>{number.value=key==="term"?Math.round(read(number)):read(number);range.value=number.value;update()});
+  range.addEventListener("input",()=>{number.value=range.value;update()});
+ }
+}
+function calculate(v){
+ const sale=Math.max(0,v.sticker-v.discount);
+ const credit=Math.min(v.credit,v.trade);
+ const taxable=Math.max(0,sale+v.doc+v.addons-credit);
+ const tax=Math.round((taxable*v.tax/100+Number.EPSILON)*100)/100;
+ const out=sale+v.doc+v.addons+v.title+v.registration+v.other+tax;
+ const balance=out+v.payoff-v.trade-v.rebate;
+ const cashDown=Math.min(v.down,Math.max(0,balance));
+ const principal=Math.max(0,balance-cashDown), months=Math.max(1,Math.round(v.term)), rate=v.apr/1200;
+ const monthly=rate ? principal*rate/-Math.expm1(-months*Math.log1p(rate)) : principal/months;
+ const loanTotal=monthly*months;
+ const running=v.insurance+v.fuel+v.maintenance;
+ return {sale,tax,out,principal,monthly,loanTotal,interest:Math.max(0,loanTotal-principal),cashDown,total:cashDown+loanTotal,ownership:monthly+running,running};
+}
+function values(){return Object.fromEntries([...fields].map(([key,{number}])=>[key,read(number)]))}
+function set(key,value){const {number,range}=fields.get(key);number.value=value;range.value=value}
+function update(){
+ const v=values(),r=calculate(v),delta=Math.round(r.monthly*100)/100-v.budget;
+ document.getElementById("payment").textContent=money.format(r.monthly);
+ const budget=document.getElementById("budgetResult");
+ budget.classList.toggle("over",delta>0);
+ budget.textContent=Math.abs(delta)<.005?"At your monthly loan budget":money.format(Math.abs(delta))+(delta>0?" over":" under")+" your "+money.format(v.budget)+" monthly loan budget";
+ const rows=[["Negotiated vehicle price",r.sale],["Estimated sales tax",r.tax],["Out-the-door price",r.out],
+  ["Cash down applied",r.cashDown],["Amount financed",r.principal],["Interest over the loan",r.interest],
+  ["Total loan payments",r.loanTotal],["Total paid (cash down + loan)",r.total]];
+ if(r.running>0)rows.push(["Monthly loan + ownership costs",r.ownership]);
+ document.getElementById("breakdown").innerHTML=rows.map(([label,value],i)=>'<div class="row '+([2,7].includes(i)?"total":"")+'"><span>'+label+'</span><output>'+money.format(value)+'</output></div>').join("");
+}
+function reset(){for(const [key,{initial}] of fields)set(key,initial)}
+document.getElementById("reset").onclick=()=>{reset();update()};
+document.querySelectorAll("[data-target]").forEach(button=>button.onclick=()=>{
+ reset();
+ const v=values(), target=Number(button.dataset.target);
+ const suggestedSale=(target-v.title-v.registration)/(1+v.tax/100)-v.doc;
+ set("discount",Math.round((v.sticker-suggestedSale)*100)/100);
+ update();
+});
+update();
+</script>
+</body>
+</html>
